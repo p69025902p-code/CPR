@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鳳凰救護大隊第一分隊CPR輔助系統</title>
+<meta name="theme-color" content="#fef3c7">
+<style>
+  :root {
+    --bg: #fff7ed; --card: #ffffff; --text: #111827; --muted: #6b7280;
+    --accent: #f59e0b; --primary: #2563eb; --ok: #16a34a; --warn: #ea580c;
+    --danger:#dc2626; --indigo:#4f46e5; --violet:#7c3aed; --slate:#0f172a;
+  }
+  *{box-sizing:border-box} html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:16px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px}
+  h1{font-size:clamp(20px,3.2vw,30px);margin:0;font-weight:800}
+  .manager{font-size:12px;opacity:.75}
+  .grid{display:grid;gap:12px}
+  @media (min-width: 900px){ .grid-3{grid-template-columns:repeat(3,1fr)} }
+  .card{background:var(--card);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.06);padding:14px}
+  .title{font-weight:700;font-size:18px;margin:0 0 8px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn{border:0;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer}
+  .btn:active{transform:translateY(1px)}
+  .solid{color:#fff}
+  .g{background:var(--ok)} .o{background:var(--warn)} .a{background:var(--accent);color:#111} .k{background:#111827;color:#fff}
+  .i{background:#dc2626} /* Epinephrine 醒目紅色 */
+  .v{background:var(--violet)} .b{background:var(--slate);color:#fff}
+  .bd{border:1px solid #cbd5e1;background:#fff}
+  .tag{padding:6px 10px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;cursor:pointer}
+  .tag.active{background:#dbeafe;border-color:#60a5fa}
+  .rhythm{padding:10px 16px;border-radius:14px;font-weight:800;color:#fff;border:0}
+  .r-vt{background:#f97316} .r-vf{background:#ef4444} .r-pea{background:#22c55e} .r-asy{background:#6b7280}
+  .rhythm.active{outline:3px solid rgba(0,0,0,.15)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
+  .small{font-size:12px;color:var(--muted)}
+  .block{display:block;width:100%}
+  .input{padding:8px 10px;border-radius:12px;border:1px solid #cbd5e1}
+  .select{padding:8px 10px;border-radius:12px;border:1px solid #cbd5e1;background:#fff}
+  .stat{background:#fff7ed;border-radius:12px;padding:8px 10px; position:relative;}
+  .stat .label{font-size:12px;opacity:.7}
+  .stat .val{font-size:20px;font-weight:800}
+  .red{color:var(--danger)}
+  .list{display:grid;gap:8px;margin-top:8px}
+  .item{display:grid;grid-template-columns:110px 180px 1fr;gap:8px;border:1px solid #e5e7eb;border-radius:12px;padding:8px}
+  .item .t{font-size:12px;opacity:.8}
+  .footer-note{font-size:11px;opacity:.6;margin-top:8px}
+  .toolbar{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .met{height:8px;flex:1;border-radius:999px;background:#e5e7eb;position:relative;overflow:hidden}
+  .met::after{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:#111827;transform:translateX(var(--x,0));transition:transform .02s linear;border-radius:999px}
+  .note{font-size:12px;opacity:.8}
+  @keyframes flash {
+    0% { box-shadow:0 0 0 rgba(245,158,11,0); background:#fff7ed; }
+    50% { box-shadow:0 0 0 6px rgba(245,158,11,.35); background:#fde68a; }
+    100% { box-shadow:0 0 0 rgba(245,158,11,0); background:#fff7ed; }
+  }
+  .flash { animation: flash 1s infinite; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>鳳凰救護大隊第一分隊CPR輔助系統</h1>
+      <div class="manager">網頁管理：臺中市政府義勇消防總隊鳳凰救護大隊第一分隊　辜薏晉 小隊長</div>
+    </header>
+
+    <div class="grid grid-3">
+      <!-- CPR 控制 -->
+      <section class="card">
+        <h2 class="title">CPR 控制</h2>
+        <div class="row" style="margin-bottom:6px">
+          <button id="btnStart" class="btn solid g">開始</button>
+          <button id="btnPause" class="btn solid a">暫停</button>
+          <button id="btnStop"  class="btn solid k">停止</button>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+          <div class="stat">
+            <div class="label">CPR 累計</div>
+            <div id="cprElapsed" class="val mono">00:00</div>
+          </div>
+          <div class="stat">
+            <div class="label">暫停秒數</div>
+            <div id="pauseElapsed" class="val mono">00:00</div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <span class="small">壓胸速率</span>
+          <button class="tag" data-bpm="100">100 BPM</button>
+          <button class="tag active" data-bpm="110">110 BPM</button>
+          <button class="tag" data-bpm="120">120 BPM</button>
+          <label class="row small" style="gap:6px;margin-left:6px">
+            <input type="checkbox" id="metronomeOn" checked> 節拍器
+          </label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label class="row small" style="gap:6px"><input type="radio" name="mode" value="manual" checked>人工壓胸</label>
+          <label class="row small" style="gap:6px"><input type="radio" name="mode" value="mechanical">機械壓胸</label>
+        </div>
+        <div class="row" style="gap:8px;margin-top:8px;align-items:center">
+          <div class="met" id="metronomeBar" title="節拍器（人工壓胸時啟用）"></div>
+          <span class="note" id="metronomeNote">節拍器開啟中</span>
+        </div>
+      </section>
+
+      <!-- 節律 -->
+      <section class="card">
+        <h2 class="title">節律選擇／分析</h2>
+        <div class="row" style="margin-bottom:8px">
+          <button class="rhythm r-vt" data-rhythm="VT">VT</button>
+          <button class="rhythm r-vf" data-rhythm="VF">VF</button>
+          <button class="rhythm r-pea" data-rhythm="PEA">PEA</button>
+          <button class="rhythm r-asy" data-rhythm="ASYSTOLE">ASYSTOLE</button>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+          <div class="stat">
+            <div class="label">目前節律</div>
+            <div id="currentRhythm" class="val">—</div>
+          </div>
+          <div class="stat" id="reanalyzeStat">
+            <div class="label">2分鐘後請再分析</div>
+            <div id="reanalyzeLeft" class="val mono">02:00</div>
+          </div>
+        </div>
+        <div class="row">
+          <button id="btnROSC" class="btn solid g">ROSC</button>
+          <span class="small">（按下後立即記錄）</span>
+        </div>
+      </section>
+
+      <!-- 藥物 -->
+      <section class="card">
+        <h2 class="title">藥物</h2>
+        <div class="row" style="margin-bottom:8px">
+          <button id="btnEpi" class="btn solid i">Epinephrine</button>
+          <button id="btnEpiIVD" class="btn bd">開始 Epi IVD</button>
+          <button id="btnAmio" class="btn solid v">Amiodarone</button>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+          <div class="stat" id="epiLeftStat">
+            <div class="label">Epinephrine 下次提醒（4:00）</div>
+            <div id="epiLeft" class="val mono">—</div>
+          </div>
+          <div class="stat" id="epiSinceStat">
+            <div class="label">距上次 Epinephrine</div>
+            <div id="epiSince" class="val mono">—</div>
+          </div>
+          <div class="stat">
+            <div class="label">距上次 Amiodarone</div>
+            <div id="amioSince" class="val mono">—</div>
+          </div>
+          <div class="stat">
+            <div class="label">Epinephrine IVD</div>
+            <div id="ivdState" class="val">未啟動</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Airway -->
+    <section class="card" style="margin-top:12px">
+      <h2 class="title">Airway</h2>
+      <div class="row">
+        <label class="row small" style="gap:6px"><input type="radio" name="airway" value="NONE" checked>NONE</label>
+        <label class="row small" style="gap:6px"><input type="radio" name="airway" value="ENDO">ENDO</label>
+        <label class="row small" style="gap:6px"><input type="radio" name="airway" value="SGA">SGA</label>
+      </div>
+      <div id="airwayFields" class="grid" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px"></div>
+    </section>
+
+    <!-- Infusion -->
+    <section class="card" style="margin-top:12px">
+      <h2 class="title">輸液</h2>
+      <div class="row" style="margin-bottom:8px">
+        <label class="row small" style="gap:6px"><input type="radio" name="route" value="IV" checked>IV</label>
+        <label class="row small" style="gap:6px"><input type="radio" name="route" value="IO">骨針 (IO)</label>
+      </div>
+      <div id="infusionFields" class="grid" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:8px"></div>
+      <div class="row">
+        <button id="btnInfusionAdd" class="btn solid" style="background:var(--primary)">加入時間軸</button>
+      </div>
+    </section>
+
+    <!-- 時間軸 -->
+    <section class="card" style="margin-top:12px">
+      <div class="toolbar">
+        <h2 class="title" style="margin:0">事件時間軸</h2>
+        <button id="btnExport" class="btn solid b">下載紀錄</button>
+      </div>
+      <div id="timeline" class="list">
+        <div class="small" style="opacity:.6">尚無事件</div>
+      </div>
+      <p class="footer-note">＊本工具僅作教學／演練輔助，實務仍以臨床判斷與院內規範為準。</p>
+    </section>
+  </div>
+
+<script>
+(function(){
+  // ---- State ----
+  let isCPROn = false, isPaused = false, cprElapsed = 0, pauseElapsed = 0;
+  let bpm = 110, metronomeOn = true, compressionMode = "manual";
+  let currentRhythm = null, reanalyzeLeft = 120;
+  let epiLeft = null, epiSince = null, ivdOn = false, amioSince = null;
+  let timeline = [];
+  let flashTimers = { epiLeft:null, epiSince:null };
+  let epiSpeakInterval = null; // 循環語音計時器（Epi）
+
+  // Elements
+  const elCpr = document.getElementById('cprElapsed');
+  const elPause = document.getElementById('pauseElapsed');
+  const elMetBar = document.getElementById('metronomeBar');
+  const elReanalyze = document.getElementById('reanalyzeLeft');
+  const elIvd = document.getElementById('ivdState');
+  const elEpiLeft = document.getElementById('epiLeft');
+  const elEpiSince = document.getElementById('epiSince');
+  const elAmioSince = document.getElementById('amioSince');
+  const elTimeline = document.getElementById('timeline');
+  const elEpiLeftStat = document.getElementById('epiLeftStat');
+  const elEpiSinceStat = document.getElementById('epiSinceStat');
+
+  // Utils
+  const pad2 = (n)=>String(n).padStart(2,'0');
+  const fmt = (s)=>{ if(s==null) return '—'; if(s<0) s=0; return pad2(Math.floor(s/60))+':'+pad2(Math.floor(s%60)); };
+  const nowStamp = ()=> new Date().toLocaleTimeString();
+  function addEvent(type, detail){ timeline.unshift({time: nowStamp(), type, detail: detail||''}); renderTimeline(); }
+  function renderTimeline(){
+    if(!timeline.length){ elTimeline.innerHTML = '<div class="small" style="opacity:.6">尚無事件</div>'; return; }
+    elTimeline.innerHTML = timeline.map(e => `
+      <div class="item">
+        <div class="mono t">${e.time}</div>
+        <div class="t" style="font-weight:700">${e.type}</div>
+        <div class="t" style="opacity:.85">${e.detail||''}</div>
+      </div>`).join('');
+  }
+
+  // Speech
+  function speak(text){
+    try{
+      const u = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const zh = voices.find(v => /zh/i.test(v.lang));
+      if (zh) u.voice = zh;
+      u.rate = 1; u.pitch = 1; u.volume = 1;
+      window.speechSynthesis.cancel(); // 先清理避免疊加
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  function speakRepeat(text, times=2, gapMs=1200){
+    for(let i=0;i<times;i++){
+      setTimeout(()=>speak(text), i*gapMs);
+    }
+  }
+
+  // Epi voice loop
+  function startEpiSpeakLoop(){
+    if (epiSpeakInterval) return; // 已在播放就不重複
+    speak('可以再次給予 Epinephrine');
+    epiSpeakInterval = setInterval(()=>{
+      speak('可以再次給予 Epinephrine');
+    }, 3000); // 約每 3 秒播報一次
+  }
+  function stopEpiSpeakLoop(){
+    if (epiSpeakInterval){ clearInterval(epiSpeakInterval); epiSpeakInterval = null; }
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+  }
+
+  // Audio helpers
+  function playTone(ctx, freq, durMs, vol=0.4){
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq; o.connect(g); g.connect(ctx.destination);
+    const now = ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+    o.start(); g.gain.exponentialRampToValueAtTime(0.0001, now + durMs/1000); o.stop(now + durMs/1000 + 0.01);
+  }
+  function beepPattern(steps){
+    try{ const AC = window.AudioContext||window.webkitAudioContext; const ctx = new AC();
+      let t = 0; steps.forEach(([f,d,g,v])=>{ setTimeout(()=>playTone(ctx,f,d,v??0.4), t); t += d + (g||0); });
+      setTimeout(()=>ctx.close&&ctx.close(), t+200);
+    }catch(e){}
+  }
+  const patternAnalyze = [[1400,220,80,0.5],[1000,180,0,0.45]];
+  const patternDrug4  = [[900,180,60,0.45],[900,180,0,0.45]];
+  const patternDrug5  = [[800,240,80,0.5],[1100,240,0,0.5]];
+  const patternTick   = [[900,60,0,0.35]];
+  const patternROSC   = [[700,180,80,0.45],[1000,180,80,0.5],[1300,220,0,0.55]];
+
+  // Flash helpers (40s)
+  function startFlash(elStat, key){
+    if (!elStat) return;
+    elStat.classList.add('flash');
+    clearTimeout(flashTimers[key]); 
+    flashTimers[key] = setTimeout(()=>{ elStat.classList.remove('flash'); }, 40000);
+  }
+  function stopFlash(key){
+    const el = key==='epiLeft' ? elEpiLeftStat : elEpiSinceStat;
+    if (el) el.classList.remove('flash');
+    clearTimeout(flashTimers[key]);
+  }
+
+  // Metronome - single rAF loop with guard
+  let metAnimId = null;
+  let lastBeat = null;
+  function metronomeActive(){
+    return isCPROn && !isPaused && metronomeOn && compressionMode==='manual';
+  }
+  function cancelMetronome(){
+    if (metAnimId){ cancelAnimationFrame(metAnimId); metAnimId = null; }
+    elMetBar.style.setProperty('--x','0');
+    lastBeat = null;
+  }
+  function metronomeTick(){
+    if (!metronomeActive()){ cancelMetronome(); return; }
+    if (metAnimId) return;
+    const period = 60000 / bpm;
+    function loop(ts){
+      if (!metronomeActive()){ cancelMetronome(); return; }
+      if (lastBeat==null) lastBeat = ts;
+      const since = ts - lastBeat;
+      const x = Math.min(1, since / period);
+      elMetBar.style.setProperty('--x', `calc(${x} * 100%)`);
+      if (since >= period){
+        lastBeat = ts;
+        beepPattern(patternTick);
+      }
+      metAnimId = requestAnimationFrame(loop);
+    }
+    metAnimId = requestAnimationFrame(loop);
+  }
+
+  // 1s master tick
+  setInterval(()=>{
+    if (isCPROn && !isPaused) cprElapsed++;
+    if (isCPROn && isPaused) pauseElapsed++; else pauseElapsed = 0;
+
+    if (currentRhythm){
+      reanalyzeLeft = Math.max(reanalyzeLeft-1, 0);
+      if (reanalyzeLeft === 0){ 
+        beepPattern(patternAnalyze); 
+        // 「請確認脈搏」語音兩次
+        speakRepeat('請確認脈搏', 2, 1200);
+        addEvent('Analyze','2分鐘到，請重新分析節律');
+        reanalyzeLeft = 120; 
+      }
+    }
+    if (epiLeft!=null){
+      epiLeft = Math.max(epiLeft-1, 0);
+      if (epiLeft === 0){
+        beepPattern(patternDrug4);
+        addEvent('Epinephrine','4分鐘提醒：考慮再次評估給藥時機 (3–5分)');
+        startFlash(elEpiLeftStat, 'epiLeft');
+        startEpiSpeakLoop(); // 啟動循環語音
+        epiLeft = null;
+      }
+    }
+    if (epiSince!=null) epiSince++;
+    if (epiSince && epiSince % 300 === 0){
+      beepPattern(patternDrug5);
+      addEvent('Epinephrine','距上次已滿5分鐘：請評估是否再給藥');
+      startFlash(elEpiSinceStat, 'epiSince');
+      startEpiSpeakLoop(); // 若尚未播就啟動
+    }
+    if (amioSince!=null) amioSince++;
+
+    elCpr.textContent = fmt(cprElapsed);
+    elPause.textContent = fmt(pauseElapsed);
+    elPause.classList.toggle('red', isPaused && pauseElapsed>10);
+    elReanalyze.textContent = fmt(reanalyzeLeft);
+    elReanalyze.classList.toggle('red', currentRhythm && reanalyzeLeft<=10);
+    elEpiLeft.textContent = epiLeft==null ? '—' : fmt(epiLeft);
+    elEpiLeft.classList.toggle('red', epiLeft!=null && epiLeft<=10);
+    elEpiSince.textContent = fmt(epiSince);
+    elEpiSince.classList.toggle('red', epiSince!=null && epiSince>=300);
+    elAmioSince.textContent = fmt(amioSince);
+  }, 1000);
+
+  // CPR controls
+  document.getElementById('btnStart').addEventListener('click', ()=>{
+    if(!isCPROn){ isCPROn = true; isPaused = false; cprElapsed = 0; addEvent('CPR', '開始 ('+(compressionMode==='manual'?'人工壓胸':'機械壓胸')+')'); cancelMetronome(); metronomeTick(); }
+  });
+  document.getElementById('btnPause').addEventListener('click', (e)=>{
+    if(!isCPROn) return; isPaused = !isPaused;
+    if (isPaused){ addEvent('CPR','暫停'); e.target.textContent='恢復'; e.target.classList.replace('a','o'); cancelMetronome(); }
+    else { addEvent('CPR','恢復'); pauseElapsed=0; e.target.textContent='暫停'; e.target.classList.replace('o','a'); cancelMetronome(); metronomeTick(); }
+  });
+  document.getElementById('btnStop').addEventListener('click', ()=>{
+    if(isCPROn) addEvent('CPR','停止，累計 '+fmt(cprElapsed));
+    isCPROn=false; isPaused=false; cprElapsed=0; pauseElapsed=0;
+    cancelMetronome();
+    const p = document.getElementById('btnPause'); p.textContent='暫停'; if(p.classList.contains('o')){p.classList.replace('o','a');}
+  });
+
+  document.querySelectorAll('[data-bpm]').forEach(btn=>btn.addEventListener('click', ()=>{
+    document.querySelectorAll('[data-bpm]').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+    bpm = parseInt(btn.getAttribute('data-bpm'),10); cancelMetronome(); metronomeTick();
+  }));
+  document.getElementById('metronomeOn').addEventListener('change', (e)=>{
+    metronomeOn = !!e.target.checked; document.getElementById('metronomeNote').textContent = metronomeOn ? '節拍器開啟中' : '節拍器已關閉'; cancelMetronome(); metronomeTick();
+  });
+  document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change', ()=>{
+    compressionMode = document.querySelector('input[name="mode"]:checked').value; if (compressionMode==='mechanical'){ addEvent('Compression Mode','機械壓胸'); }
+    cancelMetronome(); metronomeTick();
+  }));
+
+  // Rhythm buttons
+  document.querySelectorAll('[data-rhythm]').forEach(btn=>btn.addEventListener('click', ()=>{
+    document.querySelectorAll('[data-rhythm]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); currentRhythm = btn.getAttribute('data-rhythm');
+    reanalyzeLeft = 120; document.getElementById('currentRhythm').textContent = currentRhythm; addEvent('Rhythm', currentRhythm);
+  }));
+
+  // ROSC
+  document.getElementById('btnROSC').addEventListener('click', ()=>{ 
+    addEvent('ROSC', '請做12導程心電圖'); 
+    beepPattern(patternROSC); 
+    // 保持 ROSC 5 次語音
+    for(let i=0;i<5;i++){ setTimeout(()=>speak('請做十二導程心電圖'), i*1300); }
+  });
+
+  // Drugs
+  document.getElementById('btnEpi').addEventListener('click', ()=>{ 
+    epiLeft = 240; epiSince = 0; 
+    stopFlash('epiLeft'); stopFlash('epiSince'); 
+    stopEpiSpeakLoop(); // 按下後停止循環語音
+    addEvent('Epinephrine',''); 
+  });
+  document.getElementById('btnEpiIVD').addEventListener('click', (e)=>{
+    ivdOn = !ivdOn; e.textContent = ivdOn ? '停止 Epi IVD' : '開始 Epi IVD'; elIvd.textContent = ivdOn ? '運行中' : '未啟動';
+    addEvent('Epinephrine IVD', ivdOn ? '開始維持點滴' : '停止維持點滴');
+  });
+  document.getElementById('btnAmio').addEventListener('click', ()=>{ amioSince = 0; addEvent('Amiodarone',''); });
+
+  // Airway fields
+  function renderAirwayFields(){
+    const v = document.querySelector('input[name="airway"]:checked').value;
+    const box = document.getElementById('airwayFields');
+    if (v==='ENDO'){
+      box.innerHTML = `
+        <label class="small">ENDO 號數
+          <input id="endoSize" type="number" step="0.5" value="7.0" class="input block">
+        </label>
+        <label class="small">固定深度 (cm)
+          <input id="endoDepth" type="number" value="21" class="input block">
+        </label>
+        <div style="display:flex;align-items:end">
+          <button id="btnAirwayENDO" class="btn solid" style="background:var(--primary)">加入時間軸</button>
+        </div>`;
+      document.getElementById('btnAirwayENDO').onclick = ()=>{
+        const s = Number.parseFloat(document.getElementById('endoSize').value||'0').toFixed(1);
+        const d = Number.parseInt(document.getElementById('endoDepth').value||'0',10);
+        addEvent('Airway', `ENDO ${s}，固定深度 ${d} cm`);
+      };
+    } else if (v==='SGA'){
+      box.innerHTML = `
+        <label class="small">SGA 號數
+          <input id="sgaSize" class="input block" placeholder="例：#3 / #4">
+        </label>
+        <div></div>
+        <div style="display:flex;align-items:end">
+          <button id="btnAirwaySGA" class="btn solid" style="background:var(--primary)">加入時間軸</button>
+        </div>`;
+      document.getElementById('btnAirwaySGA').onclick = ()=>{
+        const s = (document.getElementById('sgaSize').value||'').trim();
+        addEvent('Airway', `SGA 尺寸 ${s}`);
+      };
+    } else { box.innerHTML = ''; }
+  }
+  document.querySelectorAll('input[name="airway"]').forEach(r=> r.addEventListener('change', renderAirwayFields));
+  renderAirwayFields();
+
+  // Infusion fields
+  function renderInfusionFields(){
+    const route = document.querySelector('input[name="route"]:checked').value;
+    const box = document.getElementById('infusionFields');
+    if(route==='IV'){
+      box.innerHTML = `
+        <label class="small">IV 號數
+          <input id="ivGauge" class="input block" placeholder="例：18G">
+        </label>
+        <label class="small">放置部位
+          <input id="ivSite" class="input block" placeholder="例：右前臂">
+        </label>
+        <label class="small">溶液
+          <select id="solution" class="select block">
+            <option value="NS">NS</option>
+            <option value="G5W">G5W</option>
+            <option value="G10">G10</option>
+          </select>
+        </label>`;
+    } else {
+      box.innerHTML = `
+        <label class="small">骨針 放置部位
+          <input id="ioSite" class="input block" placeholder="例：右脛骨近端">
+        </label>
+        <label class="small">溶液
+          <select id="solution" class="select block">
+            <option value="NS">NS</option>
+            <option value="G5W">G5W</option>
+            <option value="G10">G10</option>
+          </select>
+        </label>
+        <div></div>`;
+    }
+  }
+  document.querySelectorAll('input[name="route"]').forEach(r=> r.addEventListener('change', renderInfusionFields));
+  renderInfusionFields();
+
+  document.getElementById('btnInfusionAdd').addEventListener('click', ()=>{
+    const route = document.querySelector('input[name="route"]:checked').value;
+    const sol = document.getElementById('solution').value;
+    if(route==='IV'){
+      const gauge = (document.getElementById('ivGauge').value||'').trim();
+      const site  = (document.getElementById('ivSite').value||'').trim();
+      addEvent('Infusion', `IV ${gauge}${site? ' @ '+site:''}，溶液 ${sol}`);
+    } else {
+      const site = (document.getElementById('ioSite').value||'').trim();
+      addEvent('Infusion', `IO${site? ' @ '+site:''}，溶液 ${sol}`);
+    }
+  });
+
+  // Export CSV
+  document.getElementById('btnExport').addEventListener('click', ()=>{
+    const rows = [['time','type','detail'], ...timeline.slice().reverse().map(e=>[
+      (e.time||'').replace(/,/g,' '),
+      (e.type||'').replace(/,/g,'、'),
+      (e.detail||'').replace(/\\n|,/g,' ')
+    ])];
+    const csv = rows.map(r=>r.join(',')).join('\\n');
+    const blob = new Blob(["\\ufeff"+csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'CPR_timeline_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.csv'; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Initial UI & unlock audio
+  elCpr.textContent = fmt(cprElapsed); elPause.textContent = fmt(pauseElapsed); elReanalyze.textContent = fmt(reanalyzeLeft); elIvd.textContent = '未啟動';
+  document.body.addEventListener('click', function once(){ 
+    // 解鎖音訊；不發出明顯聲響以免干擾
+    try{ const AC = window.AudioContext||window.webkitAudioContext; const ctx = new AC(); setTimeout(()=>ctx.close&&ctx.close(), 50);}catch(e){} 
+    document.body.removeEventListener('click', once, true); 
+  }, true);
+})();
+</script>
+</body>
+</html>
